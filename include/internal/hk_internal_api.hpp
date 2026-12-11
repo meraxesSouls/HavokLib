@@ -20,6 +20,16 @@
 #include "spike/io/bincore_fwd.hpp"
 #include <stdexcept>
 
+// Havok stores N samples spread evenly over [0, duration], first and last
+// sample included, so there are N - 1 intervals between them.
+inline float hkComputeFrameRate(size_t numFrames, float duration) {
+  if (numFrames < 2 || duration <= 0.f) {
+    return 30.f;
+  }
+
+  return static_cast<float>(numFrames - 1) / duration;
+}
+
 struct hkFixups;
 struct IhkPackFile;
 

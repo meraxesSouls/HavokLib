@@ -53,7 +53,7 @@ struct hkaDeltaCompressedAnimationMidInterface
   void Process() override {
     decomp.Assign(this);
     numFrames = GetNumOfPoses();
-    frameRate = static_cast<uint32>(numFrames / Duration());
+    frameRate = hkComputeFrameRate(numFrames, Duration());
   }
 
   void GetFrame(size_t trackID, int32 frame, hkQTransform &out) const override {

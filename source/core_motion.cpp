@@ -86,10 +86,16 @@ void hkaAnimationLerpSampler::GetValue(uni::RTSValue &output, float time,
 
 void hkaAnimatedReferenceFrameInternalInterface::GetValue(uni::RTSValue &output,
                                                           float time) const {
+  const auto numFrames = GetNumFrames();
+
+  if (!numFrames) {
+    output = uni::RTSValue{};
+    return;
+  }
+
   const float frameFull = time * frameRate;
   int32 frame = static_cast<int32>(frameFull);
   float delta = frameFull - frame;
-  const auto numFrames = GetNumFrames();
   const int32 endFrame = static_cast<int32>(numFrames - 1);
 
   if (frameFull >= endFrame) {

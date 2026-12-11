@@ -63,7 +63,7 @@ struct hkaInterleavedAnimationMidInterface
   void Process() override {
     numFrames =
         static_cast<uint32>(GetNumTransforms() / GetNumOfTransformTracks());
-    frameRate = static_cast<uint32>(numFrames / Duration());
+    frameRate = hkComputeFrameRate(numFrames, Duration());
   }
 
   void GetFrame(size_t trackID, int32 frame, hkQTransform &out) const override {

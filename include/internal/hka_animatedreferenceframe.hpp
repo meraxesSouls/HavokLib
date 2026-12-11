@@ -21,7 +21,7 @@
 
 struct hkaAnimatedReferenceFrameInternalInterface : hkaAnimatedReferenceFrame,
                                                     hkVirtualClass {
-  uint32 frameRate;
+  float frameRate = 30.f;
 
   virtual float GetDuration() const = 0;
   virtual size_t GetNumFrames() const = 0;

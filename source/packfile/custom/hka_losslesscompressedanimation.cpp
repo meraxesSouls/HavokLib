@@ -54,7 +54,7 @@ struct hkaLosslessCompressedAnimationMidInterface
 
   void Process() override {
     numFrames = interface.NumFrames();
-    frameRate = static_cast<uint32>(numFrames / Duration());
+    frameRate = hkComputeFrameRate(numFrames, Duration());
 
     auto GetSingleStride = [](uint16 indexType) {
       LosslessTrackType ttypeX = static_cast<LosslessTrackType>(indexType & 3);

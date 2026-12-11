@@ -45,8 +45,7 @@ struct hkaDefaultAnimatedReferenceFrameMidInterface
   const void *GetPointer() const override { return interface.data; }
 
   void Process() override {
-    const size_t numFrames = GetNumFrames();
-    frameRate = numFrames > 0 ? (numFrames - 1) / GetDuration() : 30;
+    frameRate = hkComputeFrameRate(GetNumFrames(), GetDuration());
   }
 
   const Vector4A16 GetUp() const override { return interface.Up(); }

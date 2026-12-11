@@ -18,6 +18,7 @@
 #pragma once
 #include "hk_internal_api.hpp"
 #include "hklib/hka_animation.hpp"
+#include <cmath>
 
 struct hkaAnimationInternalInterface;
 
@@ -54,7 +55,8 @@ struct hkaSplineCompressedAnimationInternalInterface;
 struct hkaWaveletCompressedAnimationInternalInterface;
 
 struct hkaAnimationInternalInterface : hkaAnimation, hkVirtualClass {
-  mutable uint32 frameRate;
+  // Exact sampling rate; FrameRate() rounds it for the integer uni API.
+  mutable float frameRate = 30.f;
 
   hkaAnimationInternalInterface() { this->AddHash(hkaAnimation::GetHash()); }
 
@@ -69,7 +71,9 @@ struct hkaAnimationInternalInterface : hkaAnimation, hkVirtualClass {
                         size_t trackID) const = 0;
   void ToXML(XMLHandle hdl) const override;
 
-  uint32 FrameRate() const override { return frameRate; }
+  uint32 FrameRate() const override {
+    return static_cast<uint32>(std::lround(frameRate));
+  }
 
   std::string Name() const override { return ""; }
   MotionType_e MotionType() const override { return Relative; }

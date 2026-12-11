@@ -71,8 +71,10 @@ struct hkaSplineCompressedAnimationMidInterface
 
   void Process() override {
     decomp.Assign(this);
-    this->frameRate =
-        static_cast<uint32>(this->GetNumFrames() / this->Duration());
+    // Spline knots are in frames relative to the block start. Use the stored
+    // frame duration; it is also what blockDuration is built from.
+    const float frameDuration = this->GetFrameDuration();
+    this->frameRate = frameDuration > 0.f ? 1.f / frameDuration : 30.f;
   }
 
   uint32 GetNumFrames() const override { return interface.NumFrames(); }
