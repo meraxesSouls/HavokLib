@@ -18,6 +18,7 @@
 #pragma once
 #include "internal/hka_animatedreferenceframe.hpp"
 #include "test_common.inl"
+#include <cmath>
 
 int test_defaultmotion(pugi::xml_node nde, IhkVirtualClass *hkNode) {
   TEST_CHECK(hkNode);
@@ -77,6 +78,76 @@ int test_defaultmotion(pugi::xml_node nde, IhkVirtualClass *hkNode) {
   return 0;
 }
 
+// Samples are spread evenly over [0, duration], first and last included.
+// Sampling at the time of sample f must return sample f. With a truncated
+// frame rate (29 instead of 29.99998) curves were stretched by 30/29 and the
+// last sample was never reached.
+int test_defaultmotion_timing(IhkVirtualClass *hkNode) {
+  TEST_CHECK(hkNode);
+  auto defan = static_cast<const hkaAnimatedReferenceFrameInternalInterface *>(
+      checked_deref_cast<const hkaAnimatedReferenceFrame>(hkNode));
+  TEST_CHECK(defan);
+
+  const size_t numFrames = defan->GetNumFrames();
+  const float duration = defan->GetDuration();
+  TEST_GT(numFrames, size_t(1));
+  TEST_GT(duration, 0.f);
+
+  const float sampleStep = duration / static_cast<float>(numFrames - 1);
+  const Vector4A16 up = defan->GetUp();
+  constexpr float tolerance = 0.001f;
+
+  auto PosError = [](const Vector4A16 &value, const Vector4A16 &expected) {
+    return std::max({std::abs(value.X - expected.X),
+                     std::abs(value.Y - expected.Y),
+                     std::abs(value.Z - expected.Z)});
+  };
+
+  // A sample stores translation in XYZ and the angle around the up axis in W.
+  auto RotError = [&](const Vector4A16 &rotation, float angle) {
+    const float s = std::sin(angle * 0.5f);
+    const Vector4A16 expected(up.X * s, up.Y * s, up.Z * s,
+                              std::cos(angle * 0.5f));
+    return std::max({std::abs(rotation.X - expected.X),
+                     std::abs(rotation.Y - expected.Y),
+                     std::abs(rotation.Z - expected.Z),
+                     std::abs(rotation.W - expected.W)});
+  };
+
+  for (size_t f = 0; f < numFrames; f++) {
+    const Vector4A16 sample = defan->GetRefFrame(f);
+    uni::RTSValue value;
+    defan->GetValue(value, static_cast<float>(f) * sampleStep);
+
+    const float posError = PosError(value.translation, sample);
+    TEST_LT(posError, tolerance);
+    const float rotError = RotError(value.rotation, sample.W);
+    TEST_LT(rotError, tolerance);
+
+    // Halfway between two samples, translation is their average.
+    if (f + 1 < numFrames) {
+      const Vector4A16 next = defan->GetRefFrame(f + 1);
+      defan->GetValue(value, (static_cast<float>(f) + 0.5f) * sampleStep);
+      const float midError =
+          PosError(value.translation, (sample + next) * 0.5f);
+      TEST_LT(midError, tolerance);
+    }
+  }
+
+  // The last sample is reached exactly at the end of the clip, and sampling
+  // past the end stays on it.
+  const Vector4A16 lastSample = defan->GetRefFrame(numFrames - 1);
+
+  for (float time : {duration, duration * 1.5f}) {
+    uni::RTSValue value;
+    defan->GetValue(value, time);
+    const float endError = PosError(value.translation, lastSample);
+    TEST_LT(endError, tolerance);
+  }
+
+  return 0;
+}
+
 int test_defaultmotion() {
   pugi::xml_document doc;
   doc.load_file("animref.xml");
@@ -107,6 +178,7 @@ int test_defaultmotion() {
           auto allClasses = curHk->GetClasses(childName);
           TEST_NOT_CHECK(allClasses.empty());
           overallResult |= test_defaultmotion(c, *allClasses.begin());
+          overallResult |= test_defaultmotion_timing(*allClasses.begin());
         } else if (childName == "hkaAnimationContainer") {
           auto allClasses = curHk->GetClasses(childName);
           TEST_NOT_CHECK(allClasses.empty());
@@ -117,6 +189,13 @@ int test_defaultmotion() {
           overallResult |= test_animationbinding(c, *allClasses.begin());
         }
       }
+
+      // 21 samples over 0.666667 s is 30 fps; N / duration reported 31.
+      auto anims = curHk->GetClasses(hkaAnimation::GetHash());
+      TEST_NOT_CHECK(anims.empty());
+      const uint32 frameRate =
+          checked_deref_cast<const hkaAnimation>(anims.front())->FrameRate();
+      TEST_EQUAL(frameRate, 30u);
     }
   }
 
